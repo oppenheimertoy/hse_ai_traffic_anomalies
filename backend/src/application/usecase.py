@@ -1,146 +1,221 @@
 import hashlib
-import uuid
-from typing import List
+from uuid import UUID
 
-import src.domain.auth.dto as auth_dto
-import src.domain.history.entity as history_entity
-import src.domain.user.dto as user_dto
 from src.adapters.storage.minio import MinioStorage
-from src.application.uow_manager import AbstractUoWManager
-from src.domain.auth import entity as auth_entity
+from src.domain.auth.dto import TokenCreateDTO
+from src.domain.auth.entity import Token
 from src.domain.auth.service import AuthService
 from src.domain.file.dto import FileCreateDTO
-from src.domain.file.error import (
-    FileDownloadError,
-    FileUploadError,
-)
+from src.domain.file.entity import File
 from src.domain.file.service import FileService
-from src.domain.history.dto import HistoryCreateDTO
-from src.domain.history.service import HistoryService
-from src.domain.user import entity as user_entity
-from src.domain.user.error import (
-    UserExistsError,
-    UserNotFoundError,
-    UserValidationError,
+from src.domain.project.dto import (
+    ProjectCreateDTO,
+    QuickAnalysisDTO,
+    TestRunDTO,
+    TrainingConfigDTO,
 )
+from src.domain.project.entity import ProjectType, RunStatus
+from src.domain.project.error import ProjectAccessDeniedError, ProjectNotFoundError
+from src.domain.project.service import ProjectService
+from src.domain.uow import AbstractUnitOfWork
+from src.domain.user.dto import UserCreateDTO
+from src.domain.user.entity import User
+from src.domain.user.error import UserNotFoundError, UserValidationError
 from src.domain.user.service import UserService
 
 
 class Usecase:
     def __init__(
         self,
-        uow_manager: AbstractUoWManager,
+        uow: AbstractUnitOfWork,
         storage: MinioStorage,
         user_service: UserService,
         auth_service: AuthService,
         file_service: FileService,
-        history_service: HistoryService,
     ):
-        self._uow_manager = uow_manager
+        self.uow = uow
+        self.storage = storage
         self.user_service = user_service
         self.auth_service = auth_service
         self.file_service = file_service
-        self.history_service = history_service
-        self.storage = storage
 
-    async def register_user(
-        self, data: user_dto.UserCreateDTO
-    ) -> user_entity.User | None:
-        async with self._uow_manager as uow:
-            try:
-                password = hashlib.sha256(data.password.encode()).hexdigest()
-                data.password = password
-                created_user = await self.user_service.create_user(uow, data)
-                await self._uow_manager.commit()
-                return created_user
-            except:
-                await self._uow_manager.rollback()
-                await self._uow_manager.clean()
-                raise
+    # User methods
+    async def create_user(self, username: str, password: str) -> User:
+        """Create new user with hashed password"""
+        # Hash password before storing
+        hashed_password = hashlib.sha256(password.encode()).hexdigest()
 
-    async def login_user(self, data: user_dto.UserLoginDTO) -> user_entity.User | None:
-        async with self._uow_manager as uow:
-            try:
-                password = hashlib.sha256(data.password.encode()).hexdigest()
-                user = await self.user_service.get_user_by_username(uow, data.username)
-                if not user:
-                    raise UserNotFoundError
-                if user.password != password:
-                    raise UserValidationError
-                return user
-            except:
-                await self._uow_manager.rollback()
-                await self._uow_manager.clean()
-                raise
+        dto = UserCreateDTO(username=username, password=hashed_password)
+        async with self.uow as uow:
+            user = await self.user_service.create_user(uow, dto)
+            await uow.commit()
+        return user
 
-    async def get_user_by_username(self, username: str) -> user_entity.User:
-        async with self._uow_manager as uow:
-            try:
-                user = await self.user_service.get_user_by_username(uow, username)
-                if not user:
-                    raise UserNotFoundError
-                return user
-            except:
-                await self._uow_manager.rollback()
-                await self._uow_manager.clean()
-                raise
+    async def login_user(self, username: str, password: str) -> User:
+        """Login user with password verification"""
+        async with self.uow as uow:
+            user = await self.user_service.get_user_by_username(uow, username)
 
-    async def create_user_token(
-        self, dto: auth_dto.TokenCreateDTO
-    ) -> auth_entity.Token:
-        async with self._uow_manager as uow:
-            try:
-                token = await self.auth_service.create_basic_token(uow, dto)
-                token_user = await self.user_service.get_user_by_id(uow, token.user_id)
-                token.user = token_user
-                await self._uow_manager.commit()
-                return token
-            except:
-                await self._uow_manager.rollback()
-                await self._uow_manager.clean()
-                raise
+            if not user:
+                raise UserNotFoundError(f"User {username} not found")
 
-    async def get_user_tokens(self, user_id: uuid.UUID) -> list[auth_entity.Token]:
-        async with self._uow_manager as uow:
-            try:
-                tokens = await self.auth_service.get_user_tokens(uow, user_id)
-                print("tokens:", tokens)
-                if tokens is None:
-                    return []
-            except:
-                await self._uow_manager.rollback()
-                await self._uow_manager.clean()
-                raise
-            return tokens
+            # Hash password and compare
+            hashed_password = hashlib.sha256(password.encode()).hexdigest()
+            if user.password != hashed_password:
+                raise UserValidationError("Invalid password")
 
-    async def forward_pcap(
+            return user
+
+    async def get_user_by_id(self, user_id: UUID) -> User | None:
+        async with self.uow as uow:
+            return await self.user_service.get_user_by_id(uow, user_id)
+
+    async def get_user_by_username(self, username: str) -> User | None:
+        async with self.uow as uow:
+            return await self.user_service.get_user_by_username(uow, username)
+
+    # Auth methods
+    async def authenticate(self, method: str, content: str):
+        """Authenticate using AuthService.authenticate"""
+        return await self.auth_service.authenticate(method, content)
+
+    def create_access_token(self, username: str, user_id: str) -> str:
+        return self.auth_service.create_access_token(username, user_id)
+
+    def create_refresh_token(self, username: str, user_id: str) -> str:
+        return self.auth_service.create_refresh_token(username, user_id)
+
+    async def create_basic_token(self, dto: TokenCreateDTO) -> Token:
+        async with self.uow as uow:
+            token = await self.auth_service.create_basic_token(uow, dto)
+            await uow.commit()
+        return token
+
+    async def get_user_tokens(self, user_id: UUID) -> list[Token]:
+        async with self.uow as uow:
+            return await self.auth_service.get_user_tokens(uow, user_id)
+
+    # File methods
+    async def save_file(self, user_id: UUID, filename: str, content: bytes) -> File:
+        """Save file using FileService.store_file_meta"""
+        dto = FileCreateDTO(
+            user_id=user_id,
+            filename=filename,
+            file=content,
+            file_url=None,  # will be set by service
+        )
+        async with self.uow as uow:
+            file_entity = await self.file_service.store_file_meta(uow, self.storage, dto)
+            await uow.commit()
+        return file_entity
+
+    async def get_file_by_id(self, file_id: UUID) -> File | None:
+        async with self.uow as uow:
+            return await self.file_service.get_file_meta(uow, self.storage, file_id)
+
+    async def get_user_files(self, user_id: UUID) -> list[File]:
+        async with self.uow as uow:
+            return await uow.files.get_by_user(user_id)
+
+    # Project methods
+    async def create_project(
         self,
-        pcap: FileCreateDTO,
-    ) -> history_entity.History:
-        created_record = await self._create_pcap_file(pcap)
-        return created_record
+        user_id: UUID,
+        name: str,
+        project_type: str,
+        description: str | None = None,
+        window_size: int = 10,
+        target_column: str = "packet_count",
+    ):
+        dto = ProjectCreateDTO(
+            user_id=user_id,
+            name=name,
+            project_type=ProjectType(project_type),
+            description=description,
+            window_size=window_size,
+            target_column=target_column,
+        )
+        return await ProjectService.create_project(self.uow, dto)
 
-    async def _create_pcap_file(self, pcap: FileCreateDTO):
-        async with self._uow_manager as uow:
-            try:
-                file = await self.file_service.store_file_meta(uow, self.storage, pcap)
-                history_dto = HistoryCreateDTO(
-                    file_url=file.file_url,
-                    file=file,
-                    user_id=pcap.user_id,
-                )
-                history = await self.history_service.create_history(
-                    uow,
-                    history_dto,
-                )
-                await self._uow_manager.commit()
-                await self.history_service.push_history_to_queue(history)
-            except:
-                await self._uow_manager.rollback()
-                await self._uow_manager.clean()
-                raise
-            return history
+    async def create_quick_analysis(
+        self, user_id: UUID, file_id: UUID, name: str | None = None
+    ):
+        dto = QuickAnalysisDTO(user_id=user_id, file_id=file_id, name=name)
+        return await ProjectService.create_quick_analysis(self.uow, dto)
 
-    async def get_history_items(self, ids: List[uuid.UUID]) -> List[history_entity.History]:
-        async with self._uow_manager as uow:
-            return await self.history_service.list_histories(uow, ids)
+    async def get_project(self, project_id: UUID, user_id: UUID):
+        return await ProjectService.get_project(self.uow, project_id, user_id)
+
+    async def get_user_projects(self, user_id: UUID):
+        async with self.uow as uow:
+            return await uow.projects.get_user_projects(user_id)
+
+    async def start_training(
+        self,
+        project_id: UUID,
+        user_id: UUID,
+        models: list[str],
+        contamination: float = 0.05,
+    ):
+        # verify access
+        await self.get_project(project_id, user_id)
+
+        # create config
+        config_dto = TrainingConfigDTO(
+            project_id=project_id,
+            models=models,
+            contamination=contamination,
+        )
+        config = await ProjectService.create_training_config(self.uow, config_dto)
+
+        # start run
+        run = await ProjectService.start_training_run(
+            self.uow,
+            project_id,
+            config.id,
+        )
+
+        return run
+
+    async def create_test_run(
+        self,
+        project_id: UUID,
+        user_id: UUID,
+        file_id: UUID,
+        models_used: list[str],
+    ):
+        # verify access
+        await self.get_project(project_id, user_id)
+
+        dto = TestRunDTO(
+            project_id=project_id,
+            file_id=file_id,
+            models_used=models_used,
+        )
+        return await ProjectService.create_test_run(self.uow, dto)
+
+    async def get_test_run_results(self, run_id: UUID, user_id: UUID):
+        async with self.uow as uow:
+            run = await uow.test_runs.get_by_id(run_id)
+            if not run:
+                raise ProjectNotFoundError(f"Test run {run_id} not found")
+
+            # verify access
+            project = await uow.projects.get_by_id(run.project_id)
+            if project.user_id != user_id:
+                raise ProjectAccessDeniedError("Access denied")
+
+            return run
+
+    async def update_training_run_progress(
+        self,
+        run_id: UUID,
+        progress: float,
+        status: str | None = None,
+    ):
+        return await ProjectService.update_training_run_progress(
+            self.uow,
+            run_id,
+            progress,
+            RunStatus(status) if status else None,
+        )

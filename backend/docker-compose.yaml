@@ -40,8 +40,8 @@ services:
 
   redis:
     image: redis:latest
-    ports:
-      - "6379:6379"
+    ports: 
+       - "6382:6379"
     volumes:
       - "redis_data:/bitnami/redis/data"
     healthcheck:
@@ -57,8 +57,8 @@ services:
       MINIO_ROOT_USER: minio_admin
       MINIO_ROOT_PASSWORD: minio_admin
     ports:
-      - "9000:9000"
-      - "9001:9001"
+      - "9005:9000"
+      - "9006:9001"
     volumes:
       - minio_data:/data
 volumes:

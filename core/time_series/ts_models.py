@@ -10,12 +10,15 @@ from scipy import stats
 from sklearn.ensemble import IsolationForest
 from sklearn.preprocessing import StandardScaler
 from statsmodels.tsa.arima.model import ARIMA
+from statsmodels.tsa.stattools import adfuller
 from statsmodels.tsa.holtwinters import ExponentialSmoothing
 from statsmodels.tsa.statespace.sarimax import SARIMAX
 
 
 class TimeSeriesAnomalyDetector:
-    """методы детекции аномалий через временные ряды"""
+    """
+    методы детекции аномалий через временные ряды
+    """
 
     def __init__(self):
         self.models: Dict = {}
@@ -29,8 +32,9 @@ class TimeSeriesAnomalyDetector:
         order: Tuple[int, int, int] = (2, 1, 2),
         threshold: float = 3.0,
     ) -> Dict:
-        """ARIMA детекция через residuals и k-sigma правило"""
-        from statsmodels.tsa.stattools import adfuller
+        """
+        ARIMA детекция через residuals и k-sigma правило
+        """
 
         # проверка стационарности и подбор d
         d = order[1]
@@ -81,7 +85,9 @@ class TimeSeriesAnomalyDetector:
         seasonal_order: Tuple[int, int, int, int] = (1, 1, 1, 12),
         threshold: float = 3.0,
     ) -> Dict:
-        """SARIMA для сезонных паттернов"""
+        """
+        SARIMA для сезонных паттернов
+        """
         model = SARIMAX(
             train_data,
             order=order,
@@ -121,9 +127,9 @@ class TimeSeriesAnomalyDetector:
         test_data: pd.Series,
         interval_width: float = 0.95,
     ) -> Dict:
-        """Prophet для сложной сезонности"""
-        from prophet import Prophet
-
+        """
+        Prophet для сложной сезонности
+        """
         train_df = pd.DataFrame({"ds": train_data.index, "y": train_data.values})
 
         model = Prophet(

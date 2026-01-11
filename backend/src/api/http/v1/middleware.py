@@ -13,7 +13,9 @@ from src.domain.auth.service import AuthService, JWTAuthenticationStrategy
 from src.domain.auth.errors import TokenExpiredError, TokenNotFoundError
 
 def add_exception_handlers(app: FastAPI) -> None:
-    """Register simple handlers that convert domain errors to HTTP responses."""
+    """
+    Register simple handlers that convert domain errors to HTTP responses.
+    """
 
     @app.exception_handler(errors.DomainError)
     async def handle_domain_error(

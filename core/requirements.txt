@@ -1,6 +1,6 @@
 certifi==2026.1.4
 charset-normalizer==3.4.4
--e file:///Users/Rober/Documents/9%20%D1%81%D0%B5%D0%BC%D0%B5%D1%81%D1%82%D1%80/year_projects/network_anomalies/core
+# -e file:///Users/Rober/Documents/9%20%D1%81%D0%B5%D0%BC%D0%B5%D1%81%D1%82%D1%80/year_projects/network_anomalies/core
 dpkt==1.9.8
 idna==3.11
 joblib==1.5.3

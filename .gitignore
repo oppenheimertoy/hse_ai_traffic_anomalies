@@ -211,3 +211,8 @@ __marimo__/
 data/
 .vscode/
 .python-version
+
+*.pem
+*.key
+
+research/cache_ts/
