@@ -115,3 +115,21 @@
 
 ## EDA
 TBC
+
+## Пайплайн обработки трафика (src/tap)
+
+Потоковая часть системы: ingest (pcap / edge-сенсоры / NetFlow) → Kafka (Avro +
+Schema Registry) → OCSF-нормализация → оконная агрегация фичей → ClickHouse,
+плюс инвентаризация активов и детекция дрифта распределений.
+
+```sh
+uv sync
+docker compose -f docker-compose.dev.yml up -d
+uv run python docker/init/register_schemas.py
+uv run pytest
+```
+
+Сервисы: `tap-collector-api`, `tap-pcap-worker`, `tap-normalizer`,
+`tap-aggregator --window 10s|60s|1h`, `tap-inventory`, `tap-drift`,
+`tap-upload-pcap`. Подробности развёртывания и состав инфраструктуры —
+[deploy/INFRA.md](deploy/INFRA.md).

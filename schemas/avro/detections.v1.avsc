@@ -1,0 +1,12 @@
+{
+  "type": "record",
+  "name": "Detection",
+  "namespace": "tap.v1",
+  "doc": "Заглушка для резервирования subject; наполняется на этапе ML Core",
+  "fields": [
+    {"name": "detection_id", "type": "string"},
+    {"name": "tenant_id", "type": "string"},
+    {"name": "time", "type": {"type": "long", "logicalType": "timestamp-millis"}},
+    {"name": "payload", "type": {"type": "map", "values": "string"}, "default": {}}
+  ]
+}

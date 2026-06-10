@@ -1,0 +1,20 @@
+{
+  "type": "record",
+  "name": "DriftAlert",
+  "namespace": "tap.v1",
+  "fields": [
+    {"name": "alert_id", "type": "string"},
+    {"name": "tenant_id", "type": "string"},
+    {"name": "source_key", "type": ["null", "string"], "default": null},
+    {"name": "feature_name", "type": "string"},
+    {
+      "name": "detector",
+      "type": {"type": "enum", "name": "DriftDetectorKind", "symbols": ["ADWIN", "PAGE_HINKLEY"]}
+    },
+    {"name": "window_size_s", "type": "int"},
+    {"name": "detected_at", "type": {"type": "long", "logicalType": "timestamp-millis"}},
+    {"name": "reference_mean", "type": ["null", "double"], "default": null},
+    {"name": "current_mean", "type": ["null", "double"], "default": null},
+    {"name": "n_samples_seen", "type": "long", "default": 0}
+  ]
+}

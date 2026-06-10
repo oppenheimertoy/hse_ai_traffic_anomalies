@@ -1,0 +1,19 @@
+# PCAP worker: zeek + python-окружение проекта
+FROM zeek/zeek:7.0
+
+COPY --from=ghcr.io/astral-sh/uv:0.7 /uv /usr/local/bin/uv
+
+WORKDIR /app
+ENV UV_PROJECT_ENVIRONMENT=/app/.venv \
+    PATH="/app/.venv/bin:/usr/local/zeek/bin:$PATH" \
+    TAP_ZEEK_BINARY=/usr/local/zeek/bin/zeek
+
+COPY pyproject.toml uv.lock .python-version ./
+# в образе zeek нет python 3.12 — ставим через uv
+RUN uv python install && uv sync --frozen --no-dev --no-install-project
+
+COPY src ./src
+COPY schemas ./schemas
+RUN uv sync --frozen --no-dev
+
+CMD ["tap-pcap-worker"]

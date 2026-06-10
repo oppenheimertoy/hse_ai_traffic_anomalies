@@ -1,0 +1,79 @@
+{
+  "type": "record",
+  "name": "NetworkActivity",
+  "namespace": "tap.v1",
+  "doc": "Подмножество OCSF 1.5.0 Network Activity (class_uid=4001)",
+  "fields": [
+    {"name": "class_uid", "type": "int", "default": 4001},
+    {"name": "category_uid", "type": "int", "default": 4},
+    {"name": "activity_id", "type": "int", "default": 6},
+    {"name": "type_uid", "type": "long", "default": 400106},
+    {"name": "severity_id", "type": "int", "default": 1},
+    {"name": "time", "type": {"type": "long", "logicalType": "timestamp-millis"}},
+    {"name": "start_time", "type": ["null", {"type": "long", "logicalType": "timestamp-millis"}], "default": null},
+    {"name": "end_time", "type": ["null", {"type": "long", "logicalType": "timestamp-millis"}], "default": null},
+    {"name": "duration_ms", "type": ["null", "long"], "default": null},
+    {
+      "name": "metadata",
+      "type": {
+        "type": "record",
+        "name": "Metadata",
+        "fields": [
+          {"name": "uid", "type": "string"},
+          {"name": "version", "type": "string", "default": "1.5.0"},
+          {"name": "product_name", "type": "string", "default": "tap"},
+          {"name": "original_event_uid", "type": ["null", "string"], "default": null}
+        ]
+      }
+    },
+    {"name": "tenant_id", "type": "string"},
+    {"name": "source_file", "type": ["null", "string"], "default": null},
+    {
+      "name": "src_endpoint",
+      "type": {
+        "type": "record",
+        "name": "Endpoint",
+        "fields": [
+          {"name": "ip", "type": "string"},
+          {"name": "port", "type": ["null", "int"], "default": null},
+          {"name": "mac", "type": ["null", "string"], "default": null},
+          {"name": "asset_role", "type": ["null", "string"], "default": null},
+          {"name": "network_zone", "type": ["null", "string"], "default": null},
+          {"name": "country", "type": ["null", "string"], "default": null},
+          {"name": "is_local", "type": "boolean", "default": false}
+        ]
+      }
+    },
+    {"name": "dst_endpoint", "type": "Endpoint"},
+    {
+      "name": "connection_info",
+      "type": {
+        "type": "record",
+        "name": "ConnectionInfo",
+        "fields": [
+          {"name": "protocol_num", "type": "int", "default": 0},
+          {"name": "protocol_name", "type": "string", "default": ""},
+          {"name": "direction_id", "type": "int", "default": 0},
+          {"name": "tcp_flags", "type": ["null", "int"], "default": null}
+        ]
+      }
+    },
+    {
+      "name": "traffic",
+      "type": {
+        "type": "record",
+        "name": "Traffic",
+        "fields": [
+          {"name": "bytes_in", "type": "long", "default": 0},
+          {"name": "bytes_out", "type": "long", "default": 0},
+          {"name": "packets_in", "type": "long", "default": 0},
+          {"name": "packets_out", "type": "long", "default": 0}
+        ]
+      }
+    },
+    {"name": "status_id", "type": "int", "default": 0},
+    {"name": "status_code", "type": ["null", "string"], "default": null},
+    {"name": "app_name", "type": ["null", "string"], "default": null},
+    {"name": "unmapped", "type": {"type": "map", "values": "string"}, "default": {}}
+  ]
+}

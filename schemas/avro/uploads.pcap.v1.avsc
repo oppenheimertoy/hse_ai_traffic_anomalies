@@ -1,0 +1,14 @@
+{
+  "type": "record",
+  "name": "PcapUploaded",
+  "namespace": "tap.v1",
+  "fields": [
+    {"name": "upload_id", "type": "string"},
+    {"name": "tenant_id", "type": "string"},
+    {"name": "bucket", "type": "string"},
+    {"name": "object_key", "type": "string"},
+    {"name": "original_filename", "type": "string"},
+    {"name": "size_bytes", "type": "long", "default": 0},
+    {"name": "uploaded_at", "type": {"type": "long", "logicalType": "timestamp-millis"}}
+  ]
+}

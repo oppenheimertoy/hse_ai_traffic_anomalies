@@ -1,0 +1,6 @@
+scenario,chronos_zero_shot,ft_transformer,isolation_forest,mlp,per_file_zscore,resmlp,signature_rules,stacking_logreg
+malware-1-1,0.482,0.948,0.491,0.942,0.911,0.949,0.5,0.945
+malware-34-1,0.336,1.0,0.118,1.0,1.0,1.0,0.804,0.998
+malware-44-1,0.5,1.0,1.0,1.0,1.0,1.0,0.731,1.0
+malware-60-1,0.549,0.984,0.945,0.993,0.945,0.993,0.978,0.916
+malware-7-1,0.047,1.0,0.0,1.0,0.002,1.0,0.5,1.0

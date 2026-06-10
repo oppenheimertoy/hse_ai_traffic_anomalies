@@ -1,0 +1,111 @@
+{
+  "type": "record",
+  "name": "RawFlowEnvelope",
+  "namespace": "tap.v1",
+  "fields": [
+    {"name": "event_id", "type": "string"},
+    {"name": "tenant_id", "type": "string"},
+    {
+      "name": "source_type",
+      "type": {
+        "type": "enum",
+        "name": "SourceType",
+        "symbols": ["ZEEK_CONN", "ZEEK_DNS", "ZEEK_SSL", "NETFLOW", "SFLOW"]
+      }
+    },
+    {"name": "source_id", "type": "string"},
+    {"name": "source_file", "type": ["null", "string"], "default": null},
+    {"name": "ingested_at", "type": {"type": "long", "logicalType": "timestamp-millis"}},
+    {
+      "name": "payload",
+      "type": [
+        {
+          "type": "record",
+          "name": "ZeekConn",
+          "fields": [
+            {"name": "ts", "type": "double"},
+            {"name": "uid", "type": "string"},
+            {"name": "orig_h", "type": "string"},
+            {"name": "orig_p", "type": "int"},
+            {"name": "resp_h", "type": "string"},
+            {"name": "resp_p", "type": "int"},
+            {"name": "proto", "type": "string"},
+            {"name": "service", "type": ["null", "string"], "default": null},
+            {"name": "duration", "type": ["null", "double"], "default": null},
+            {"name": "orig_bytes", "type": ["null", "long"], "default": null},
+            {"name": "resp_bytes", "type": ["null", "long"], "default": null},
+            {"name": "conn_state", "type": ["null", "string"], "default": null},
+            {"name": "local_orig", "type": ["null", "boolean"], "default": null},
+            {"name": "local_resp", "type": ["null", "boolean"], "default": null},
+            {"name": "missed_bytes", "type": "long", "default": 0},
+            {"name": "history", "type": ["null", "string"], "default": null},
+            {"name": "orig_pkts", "type": "long", "default": 0},
+            {"name": "orig_ip_bytes", "type": "long", "default": 0},
+            {"name": "resp_pkts", "type": "long", "default": 0},
+            {"name": "resp_ip_bytes", "type": "long", "default": 0}
+          ]
+        },
+        {
+          "type": "record",
+          "name": "ZeekDns",
+          "fields": [
+            {"name": "ts", "type": "double"},
+            {"name": "uid", "type": "string"},
+            {"name": "orig_h", "type": "string"},
+            {"name": "orig_p", "type": "int"},
+            {"name": "resp_h", "type": "string"},
+            {"name": "resp_p", "type": "int"},
+            {"name": "proto", "type": "string"},
+            {"name": "query", "type": ["null", "string"], "default": null},
+            {"name": "qtype_name", "type": ["null", "string"], "default": null},
+            {"name": "rcode_name", "type": ["null", "string"], "default": null},
+            {"name": "answers", "type": ["null", {"type": "array", "items": "string"}], "default": null},
+            {"name": "rejected", "type": ["null", "boolean"], "default": null}
+          ]
+        },
+        {
+          "type": "record",
+          "name": "ZeekSsl",
+          "fields": [
+            {"name": "ts", "type": "double"},
+            {"name": "uid", "type": "string"},
+            {"name": "orig_h", "type": "string"},
+            {"name": "orig_p", "type": "int"},
+            {"name": "resp_h", "type": "string"},
+            {"name": "resp_p", "type": "int"},
+            {"name": "version", "type": ["null", "string"], "default": null},
+            {"name": "cipher", "type": ["null", "string"], "default": null},
+            {"name": "server_name", "type": ["null", "string"], "default": null},
+            {"name": "established", "type": ["null", "boolean"], "default": null},
+            {"name": "validation_status", "type": ["null", "string"], "default": null}
+          ]
+        },
+        {
+          "type": "record",
+          "name": "NetflowRecord",
+          "fields": [
+            {"name": "flow_type", "type": "string", "default": ""},
+            {"name": "time_received_ns", "type": "long", "default": 0},
+            {"name": "time_flow_start_ns", "type": "long", "default": 0},
+            {"name": "time_flow_end_ns", "type": "long", "default": 0},
+            {"name": "sampler_address", "type": "string", "default": ""},
+            {"name": "sampling_rate", "type": "long", "default": 0},
+            {"name": "src_addr", "type": "string"},
+            {"name": "dst_addr", "type": "string"},
+            {"name": "src_port", "type": "int", "default": 0},
+            {"name": "dst_port", "type": "int", "default": 0},
+            {"name": "proto", "type": "int", "default": 0},
+            {"name": "etype", "type": "int", "default": 0},
+            {"name": "n_bytes", "type": "long", "default": 0},
+            {"name": "n_packets", "type": "long", "default": 0},
+            {"name": "tcp_flags", "type": "int", "default": 0},
+            {"name": "src_mac", "type": ["null", "string"], "default": null},
+            {"name": "dst_mac", "type": ["null", "string"], "default": null},
+            {"name": "in_if", "type": ["null", "long"], "default": null},
+            {"name": "out_if", "type": ["null", "long"], "default": null}
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,71 @@
+from pathlib import Path
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_prefix="TAP_",
+        env_file=".env",
+        extra="ignore",
+    )
+
+    log_level: str = "INFO"
+
+    kafka_bootstrap_servers: str = "localhost:9092"
+    schema_registry_url: str = "http://localhost:8081"
+    schemas_dir: Path = Path("schemas/avro")
+
+    postgres_dsn: str = "postgresql://tap:tap@localhost:5432/tap"
+
+    clickhouse_host: str = "localhost"
+    clickhouse_port: int = 8123
+    clickhouse_user: str = "default"
+    clickhouse_password: str = ""
+    clickhouse_database: str = "tap"
+
+    s3_endpoint: str = "localhost:9100"
+    s3_access_key: str = "minioadmin"
+    s3_secret_key: str = "minioadmin"  # noqa: S105 — dev-дефолт MinIO
+    s3_secure: bool = False
+    s3_pcap_bucket: str = "pcap"
+
+    geoip_mmdb_path: Path | None = None
+
+    # pcap worker
+    zeek_binary: str = "zeek"
+    pcap_parse_dns: bool = True
+    pcap_parse_ssl: bool = True
+
+    # collector api
+    collector_host: str = "0.0.0.0"  # noqa: S104
+    collector_port: int = 8000
+    collector_max_body_bytes: int = 5 * 1024 * 1024
+    collector_send_timeout_s: float = 5.0
+    sensor_cache_ttl_s: int = 60
+
+    # aggregator
+    window_grace_s: int = 120
+    window_idle_flush_s: int = 300
+    window_max_open: int = 100_000
+    ch_batch_rows: int = 1000
+    ch_batch_delay_s: float = 5.0
+
+    # enrichment
+    asset_cache_ttl_s: int = 300
+
+    # asset inventory
+    inventory_flush_interval_s: int = 30
+    inventory_debounce_s: int = 300
+
+    # drift detector
+    drift_features: list[str] = [
+        "n_flows",
+        "failed_conn_ratio",
+        "entropy_dst_port",
+        "entropy_dst_ip",
+        "unique_dst_ips",
+        "avg_bytes_per_flow",
+    ]
+    drift_cooldown_s: int = 600
+    drift_source_topic: str = "windows.60s.v1"

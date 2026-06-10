@@ -1,0 +1,39 @@
+{
+  "type": "record",
+  "name": "FlowWindow",
+  "namespace": "tap.v1",
+  "doc": "Окно фичей по ключу (tenant_id, source_key); одна схема для топиков windows.{10s,60s,1h}.v1",
+  "fields": [
+    {"name": "tenant_id", "type": "string"},
+    {"name": "source_key", "type": "string"},
+    {
+      "name": "key_type",
+      "type": {"type": "enum", "name": "WindowKeyType", "symbols": ["HOST", "FILE"]}
+    },
+    {"name": "window_size_s", "type": "int"},
+    {"name": "window_start", "type": {"type": "long", "logicalType": "timestamp-millis"}},
+    {"name": "window_end", "type": {"type": "long", "logicalType": "timestamp-millis"}},
+    {"name": "n_late_dropped", "type": "long", "default": 0},
+    {"name": "computed_at", "type": {"type": "long", "logicalType": "timestamp-millis"}},
+    {"name": "n_flows", "type": "long", "default": 0},
+    {"name": "n_bytes_orig", "type": "long", "default": 0},
+    {"name": "n_bytes_resp", "type": "long", "default": 0},
+    {"name": "n_packets", "type": "long", "default": 0},
+    {"name": "avg_duration", "type": "double", "default": 0},
+    {"name": "max_duration", "type": "double", "default": 0},
+    {"name": "avg_bytes_per_flow", "type": "double", "default": 0},
+    {"name": "bytes_out_in_ratio", "type": "double", "default": 0},
+    {"name": "failed_conn_ratio", "type": "double", "default": 0},
+    {"name": "syn_scan_ratio", "type": "double", "default": 0},
+    {"name": "rst_ratio", "type": "double", "default": 0},
+    {"name": "unique_dst_ips", "type": "long", "default": 0},
+    {"name": "unique_dst_ports", "type": "long", "default": 0},
+    {"name": "unique_src_ports", "type": "long", "default": 0},
+    {"name": "entropy_dst_ip", "type": "double", "default": 0},
+    {"name": "entropy_dst_port", "type": "double", "default": 0},
+    {"name": "entropy_src_port", "type": "double", "default": 0},
+    {"name": "tcp_ratio", "type": "double", "default": 0},
+    {"name": "udp_ratio", "type": "double", "default": 0},
+    {"name": "well_known_port_ratio", "type": "double", "default": 0}
+  ]
+}
