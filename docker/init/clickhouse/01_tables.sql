@@ -48,18 +48,24 @@ PARTITION BY toYYYYMMDD(timestamp)
 ORDER BY (tenant_id, source_key, timestamp)
 TTL toDateTime(timestamp) + INTERVAL 365 DAY;
 
--- задел под этап ML Core
 CREATE TABLE IF NOT EXISTS tap.detections
 (
     tenant_id LowCardinality(String),
     detection_id String,
     source_key String,
+    key_type Enum8('HOST' = 1, 'FILE' = 2),
     timestamp DateTime64(3),
+    window_end DateTime64(3),
     window_size_s UInt32,
     final_score Float64,
-    payload String
+    threshold Float64,
+    is_anomaly UInt8,
+    tier_scores String,
+    model_version LowCardinality(String),
+    computed_at DateTime64(3)
 )
-ENGINE = ReplacingMergeTree()
+ENGINE = ReplacingMergeTree(computed_at)
 PARTITION BY toYYYYMMDD(timestamp)
-ORDER BY (tenant_id, source_key, timestamp)
+-- window_size_s в ключе: одно окно скорится на разных разрешениях
+ORDER BY (tenant_id, source_key, window_size_s, timestamp)
 TTL toDateTime(timestamp) + INTERVAL 90 DAY;

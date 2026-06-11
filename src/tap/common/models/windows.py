@@ -1,5 +1,7 @@
 from pydantic import BaseModel
 
+WINDOW_LABELS = {10: "10s", 60: "60s", 3600: "1h"}
+
 FEATURE_NAMES = [
     "n_flows",
     "n_bytes_orig",

@@ -3,17 +3,15 @@ from datetime import UTC, datetime
 
 from aiokafka import ConsumerRecord
 
+from tap.aggregator.window_state import WindowStore
 from tap.common.kafka import topics
 from tap.common.kafka.runner import ConsumerService
-from tap.common.models.windows import FEATURE_NAMES, FlowWindow
+from tap.common.models.windows import FEATURE_NAMES, WINDOW_LABELS, FlowWindow
 from tap.common.storage.clickhouse import ClickHouseSink
-from tap.aggregator.window_state import WindowStore
 from tap.logging import get_logger
 from tap.settings import Settings
 
 log = get_logger(__name__)
-
-WINDOW_LABELS = {10: "10s", 60: "60s", 3600: "1h"}
 
 CH_COLUMNS = [
     "tenant_id",

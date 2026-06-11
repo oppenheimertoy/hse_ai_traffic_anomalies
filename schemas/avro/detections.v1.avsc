@@ -2,11 +2,20 @@
   "type": "record",
   "name": "Detection",
   "namespace": "tap.v1",
-  "doc": "Заглушка для резервирования subject; наполняется на этапе ML Core",
+  "doc": "Результат скоринга окна шеститировым ансамблем",
   "fields": [
     {"name": "detection_id", "type": "string"},
     {"name": "tenant_id", "type": "string"},
-    {"name": "time", "type": {"type": "long", "logicalType": "timestamp-millis"}},
-    {"name": "payload", "type": {"type": "map", "values": "string"}, "default": {}}
+    {"name": "source_key", "type": "string"},
+    {"name": "key_type", "type": {"type": "enum", "name": "DetectionKeyType", "symbols": ["HOST", "FILE"]}},
+    {"name": "window_size_s", "type": "int"},
+    {"name": "window_start", "type": {"type": "long", "logicalType": "timestamp-millis"}},
+    {"name": "window_end", "type": {"type": "long", "logicalType": "timestamp-millis"}},
+    {"name": "final_score", "type": "double"},
+    {"name": "threshold", "type": "double"},
+    {"name": "is_anomaly", "type": "boolean"},
+    {"name": "tier_scores", "type": {"type": "map", "values": "double"}, "default": {}},
+    {"name": "model_version", "type": "string", "default": "base-only"},
+    {"name": "computed_at", "type": {"type": "long", "logicalType": "timestamp-millis"}}
   ]
 }

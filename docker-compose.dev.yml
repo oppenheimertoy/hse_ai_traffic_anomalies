@@ -49,7 +49,8 @@ services:
     image: clickhouse/clickhouse-server:24.8
     ports:
       - "8123:8123"
-      - "9000:9000"
+      # native-порт наружу под 9002 — 9000 часто занят
+      - "9002:9000"
     environment:
       CLICKHOUSE_DB: tap
     volumes:
@@ -59,7 +60,8 @@ services:
   postgres:
     image: postgres:16-alpine
     ports:
-      - "5432:5432"
+      # 5433 снаружи, чтобы не конфликтовать с локальным postgres
+      - "5433:5432"
     environment:
       POSTGRES_USER: tap
       POSTGRES_PASSWORD: tap
@@ -89,6 +91,25 @@ services:
       mc alias set local http://minio:9000 minioadmin minioadmin &&
       mc mb -p local/pcap local/archive local/models
       "
+
+  mlflow:
+    build:
+      context: ./docker
+      dockerfile: Dockerfile.mlflow
+    depends_on:
+      - postgres
+      - minio
+    ports:
+      - "5500:5000"
+    environment:
+      MLFLOW_S3_ENDPOINT_URL: http://minio:9000
+      AWS_ACCESS_KEY_ID: minioadmin
+      AWS_SECRET_ACCESS_KEY: minioadmin
+    command: >
+      mlflow server
+      --host 0.0.0.0
+      --backend-store-uri postgresql://tap:tap@postgres:5432/mlflow
+      --artifacts-destination s3://models/mlflow
 
   goflow2:
     image: netsampler/goflow2:v2.2.1

@@ -69,3 +69,26 @@ class Settings(BaseSettings):
     ]
     drift_cooldown_s: int = 600
     drift_source_topic: str = "windows.60s.v1"
+
+    # ml core
+    mlflow_tracking_uri: str = "http://localhost:5500"
+    mlflow_registry_poll_s: int = 60
+    ml_seq_len: int = 24
+    ml_history_len: int = 64
+    ml_max_keys: int = 50_000
+    ml_chronos_model: str = "amazon/chronos-t5-small"
+    ml_chronos_context: int = 64
+    ml_chronos_num_samples: int = 20
+    # Chronos на CPU дорогой — 10s-окна по умолчанию пропускаем
+    ml_tier6_window_sizes: list[int] = [60, 3600]
+    ml_default_threshold: float = 0.5
+    ml_hf_cache_dir: Path | None = None
+    ml_unknown_tenant_ttl_s: int = 300
+
+    # retrain orchestrator
+    retrain_cron_hour: int = 3
+    retrain_min_interval_s: int = 21_600
+    retrain_lookback_days: int = 30
+    retrain_min_windows: int = 300
+    retrain_lora_epochs: int = 5
+    retrain_lora_lr: float = 5e-4

@@ -12,6 +12,29 @@ from tap.settings import Settings
 log = get_logger(__name__)
 
 
+async def query_rows(
+    settings: Settings,
+    sql: str,
+    params: dict[str, Any] | None = None,
+) -> list[dict[str, Any]]:
+    """Одноразовый read-only запрос; для потока вставок есть ClickHouseSink."""
+
+    def _run() -> list[dict[str, Any]]:
+        client = clickhouse_connect.get_client(
+            host=settings.clickhouse_host,
+            port=settings.clickhouse_port,
+            username=settings.clickhouse_user,
+            password=settings.clickhouse_password,
+            database=settings.clickhouse_database,
+        )
+        try:
+            return list(client.query(sql, parameters=params).named_results())
+        finally:
+            client.close()
+
+    return await asyncio.to_thread(_run)
+
+
 class ClickHouseSink:
     """Буферизованная вставка: flush по числу строк или по таймеру."""
 
