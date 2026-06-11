@@ -16,7 +16,7 @@ class Settings(BaseSettings):
     schema_registry_url: str = "http://localhost:8081"
     schemas_dir: Path = Path("schemas/avro")
 
-    postgres_dsn: str = "postgresql://tap:tap@localhost:5432/tap"
+    postgres_dsn: str = "postgresql://tap:tap@localhost:5433/tap"
 
     clickhouse_host: str = "localhost"
     clickhouse_port: int = 8123
