@@ -240,30 +240,20 @@ base нужен не только для Tier 4–5, но и для stacking-в�
 - **Б — собственный прошлый эксперимент** (раздел 7 с фазами атак): выгрузить
   окна из ClickHouse и разметить по интервалам фаз.
 
-Выгрузка (вариант Б):
+Для варианта Б есть готовый скрипт — выгружает окна из ClickHouse, ставит
+`label = 1` окнам, пересекающимся с фазами атак из `experiment_phases`
+(опционально `--experiment-id`, по умолчанию все эксперименты тенанта):
 
 ```bash
-curl -u tap:tap 'http://localhost:8123/' --data-binary "
-SELECT toUnixTimestamp64Milli(timestamp) AS window_start, source_key,
-       * EXCEPT (tenant_id, source_key, key_type, timestamp, window_end,
-                 source_file, n_late_dropped, computed_at)
-FROM tap.windows_60s WHERE tenant_id = 'default'
-FORMAT CSVWithNames" > windows_60s.csv
+uv run python scripts/label_dataset.py --tenant default --window 60s \
+    --output windows_60s_labeled.parquet
 ```
 
-Интервалы фаз — из Postgres:
+Скрипт печатает сводку (число окон/позитивов по типам атак) и интервалы фаз.
+Затем:
 
 ```bash
-docker compose -f docker-compose.dev.yml exec postgres \
-  psql -U tap -d tap -c \
-  "SELECT kind, started_at, ended_at FROM experiment_phases ORDER BY started_at"
-```
-
-`label = 1` для окон, чей `window_start` попадает в интервал фазы атаки,
-`label = 0` для baseline (разметить в pandas). Затем:
-
-```bash
-uv run tap-train-base --data windows_60s_labeled.csv --window-label 60s --epochs 10
+uv run tap-train-base --data windows_60s_labeled.parquet --window-label 60s --epochs 10
 ```
 
 Появится `models:/tap-base-60s` (alias `current`). Повторить для `10s` и `1h`,
