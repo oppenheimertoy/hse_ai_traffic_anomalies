@@ -29,6 +29,7 @@ IPFIX в пайплайн (goflow2 → Kafka → normalizer → aggregator → M
 | 5433 | Postgres |
 | 9092 | Kafka |
 | 9000 / 9001 | MinIO API / console |
+| 5500 | MLflow UI |
 
 ## 2. Подготовка хоста
 
@@ -188,7 +189,143 @@ dns_tunnel — 10–15 минут, beacon — 20–30 минут.
 2. Нажать «Завершить эксперимент» — статус станет `done`; при включённой опции
    backend выключит traffic-flow на роутере.
 
-## 8. Интерпретация результатов
+## 8. Длинный эксперимент: подключение верхних тиров
+
+После базового прогона (раздел 7) детекции даёт фактически только Tier 1
+(сигнатурные правила). Верхние тиры включаются по мере появления model-бандлов
+в MLflow registry — `tap-ml-inference` подхватывает их сам (hot-swap, опрос
+registry раз в 60 с), перезапускать сервисы не нужно.
+
+| Тир | Что требуется | Откуда берётся |
+| --- | --- | --- |
+| Tier 1 — сигнатуры | ничего | работает сразу |
+| Tier 2 — per-host z-score | tenant-бандл | `tap-retrain` |
+| Tier 3 — Isolation Forest | tenant-бандл | `tap-retrain` |
+| Tier 4 — FT-Transformer | base-бандл (+LoRA из ретрена) | `tap-train-base` |
+| Tier 5 — PatchTST | base-бандл (+LoRA из ретрена) | `tap-train-base` |
+| Tier 6 — Chronos | threshold из tenant-бандла | `tap-retrain` |
+| Stacking meta-learner | tenant-бандл | `tap-retrain` |
+
+Важно: `tap-retrain` требует наличия base-бандла в registry (даже для
+Tier 2/3) — без него ретрен скипается с `reason=no_base_model`.
+
+`tenant` в командах ниже — `default`: dev-seed тенант, к которому normalizer
+относит роутер по IP из таблицы `sensors` (раздел 4).
+
+### 8.1 Накопление baseline
+
+Держать фазу `baseline` дольше, чем в коротком сценарии: минимум 2–3 часа,
+лучше сутки. Ограничения ретрена (`src/tap/settings.py`):
+
+- нужно ≥300 окон (`retrain_min_windows`) данного разрешения в ClickHouse
+  за lookback-период (30 дней);
+- LoRA-адаптеры Tier 4–5 обучаются только при ≥20 псевдо-позитивов в данных —
+  на чистом baseline их не будет, поэтому LoRA реально появляется после
+  первых фаз атак.
+
+### 8.2 Base-бандл — обязательный первый шаг
+
+**Без base-бандла ретрен скипается** (`status=skipped, reason=no_base_model`):
+base нужен не только для Tier 4–5, но и для stacking-валидации, поэтому
+порядок строгий — сначала `tap-train-base`, потом `tap-retrain`.
+
+`tap-train-base` обучает backbones (FT-Transformer + PatchTST) на размеченном
+датасете: parquet/csv с 20 колонками фич окна (список — `FEATURE_NAMES` в
+`src/tap/common/models/windows.py`), колонкой `label` (0/1) и, желательно,
+`source_key` + `window_start` (нужны PatchTST для построения последовательностей).
+
+Варианты датасета:
+
+- **А — публичный** (IoT-23, UNSW-NB15, CICIDS), сагрегированный в те же фичи;
+- **Б — собственный прошлый эксперимент** (раздел 7 с фазами атак): выгрузить
+  окна из ClickHouse и разметить по интервалам фаз.
+
+Выгрузка (вариант Б):
+
+```bash
+curl -u tap:tap 'http://localhost:8123/' --data-binary "
+SELECT toUnixTimestamp64Milli(timestamp) AS window_start, source_key,
+       * EXCEPT (tenant_id, source_key, key_type, timestamp, window_end,
+                 source_file, n_late_dropped, computed_at)
+FROM tap.windows_60s WHERE tenant_id = 'default'
+FORMAT CSVWithNames" > windows_60s.csv
+```
+
+Интервалы фаз — из Postgres:
+
+```bash
+docker compose -f docker-compose.dev.yml exec postgres \
+  psql -U tap -d tap -c \
+  "SELECT kind, started_at, ended_at FROM experiment_phases ORDER BY started_at"
+```
+
+`label = 1` для окон, чей `window_start` попадает в интервал фазы атаки,
+`label = 0` для baseline (разметить в pandas). Затем:
+
+```bash
+uv run tap-train-base --data windows_60s_labeled.csv --window-label 60s --epochs 10
+```
+
+Появится `models:/tap-base-60s` (alias `current`). Повторить для `10s` и `1h`,
+если планируется ретрен этих разрешений.
+
+### 8.3 Ретрен тенанта: Tier 2, 3, 6 и stacking
+
+```bash
+uv run tap-retrain --once --tenant default --window 60s
+uv run tap-retrain --once --tenant default --window 10s
+uv run tap-retrain --once --tenant default --window 1h
+```
+
+В registry появятся модели `tap-tenant-default-{10s,60s,1h}` с alias
+`current`. В логах `tap-ml-inference` в течение минуты — сообщение о
+загрузке нового ансамбля; в детекциях появится per-tier breakdown со
+скорами tier2/tier3/tier6, а при ≥20 псевдо-позитивов — ещё и LoRA-адаптеры
+для tier4/tier5.
+
+### 8.4 Постоянный режим ретрена
+
+Вместо ручных `--once` можно держать оркестратор как ещё один сервис:
+
+```bash
+uv run tap-retrain
+```
+
+Он ретренит ежедневно в 3:00 (`retrain_cron_hour`) и по drift-алертам
+(для этого должен работать `tap-drift`), но не чаще раза в 6 часов
+(`retrain_min_interval_s`). Джобы пишутся в Postgres `retrain_jobs`.
+
+### 8.5 MLflow: контроль прогресса дообучения
+
+UI — http://localhost:5500.
+
+- **Experiments**: `tap-train-base` (раны обучения base) и `tap-retrain` —
+  по рану на каждый ретрен с параметрами и метриками (val-метрики по тирам,
+  threshold stacking'а).
+- **Models**: `tap-base-{label}` и `tap-tenant-default-{label}` — версии
+  бандлов; alias `current` указывает, что развёрнуто в инференсе.
+- Прогресс на одной и той же топологии = серия ранов `tap-retrain` одного
+  тенанта: сравнивать метрики между ранами по времени (выбрать раны →
+  Compare). Учитывать, что метрики ретрена считаются на pseudo-labels,
+  поэтому абсолютные значения условны; честная оценка — precision/recall
+  по интервалам фаз (раздел 9).
+- Откат: переставить alias `current` на предыдущую версию модели — инференс
+  подхватит её в течение минуты.
+
+### 8.6 Рекомендуемый план
+
+1. **День 1**: эксперимент по разделу 7 с baseline 2–3 часа и всеми фазами
+   атак → завершить.
+2. Выгрузить и разметить датасет (8.2, вариант Б) → `tap-train-base`.
+3. `tap-retrain --once` для всех трёх окон → проверить в MLflow, что в
+   артефактах tenant-рана появились `tier4_lora/` и `tier5_lora/`.
+4. **День 2**: новый эксперимент на той же топологии: baseline 30–60 минут →
+   те же фазы атак. Ожидаемо: per-tier breakdown с ненулевыми скорами верхних
+   тиров, более уверенная реакция на медленные атаки (dns_tunnel, beacon).
+5. Оставить `tap-retrain` в режиме оркестратора и наблюдать динамику ранов
+   в MLflow между днями.
+
+## 9. Интерпретация результатов
 
 Эксперимент успешен, если:
 
@@ -202,7 +339,7 @@ dns_tunnel — 10–15 минут, beacon — 20–30 минут.
 ClickHouse (`tap.detections`, `tap.windows_*`), так что после эксперимента можно
 посчитать метрики (precision/recall по интервалам фаз) офлайн.
 
-## 9. Troubleshooting
+## 10. Troubleshooting
 
 | Симптом | Что проверить |
 | --- | --- |
@@ -213,4 +350,7 @@ ClickHouse (`tap.detections`, `tap.windows_*`), так что после экс�
 | сырой топик наполняется, ocsf — нет | роутер не зарегистрирован в `sensors` (раздел 4): записи уходят в DLQ `flows.raw.dlq.v1` с ошибкой UnknownSampler; после UPDATE подождать до минуты (кэш) |
 | нет детекций вообще | запущен ли tap-ml-inference; смотреть его логи (скачивание модели при первом старте занимает время) |
 | login не проходит | накатан ли `04_dev_seed_users.sql` (старый том Postgres — раздел 2) |
+| ретрен skipped | `no_base_model` — сначала `tap-train-base` (раздел 8.2); `not_enough_windows` — окон меньше 300, копить baseline дольше; `degenerate_pseudo_labels` / `single_class_validation` — мало вариативности в данных, добавить активности/атак |
+| tier4/tier5 скоры всегда null | нет base-бандла в registry (раздел 8.3) или при ретрене было <20 псевдо-позитивов (LoRA не обучалась) |
+| инференс не подхватывает новую модель | alias `current` установлен? `TAP_MLFLOW_TRACKING_URI` совпадает у retrain и inference? ждать до 60 с (poll) |
 | CORS-ошибки в браузере | фронт не на :5173 — добавить origin в `TAP_BACKEND_CORS_ORIGINS` |
