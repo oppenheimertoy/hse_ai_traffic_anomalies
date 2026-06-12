@@ -20,8 +20,8 @@ class Settings(BaseSettings):
 
     clickhouse_host: str = "localhost"
     clickhouse_port: int = 8123
-    clickhouse_user: str = "default"
-    clickhouse_password: str = ""
+    clickhouse_user: str = "tap"
+    clickhouse_password: str = "tap"  # noqa: S105 — dev-дефолт
     clickhouse_database: str = "tap"
 
     s3_endpoint: str = "localhost:9100"
@@ -39,10 +39,34 @@ class Settings(BaseSettings):
 
     # collector api
     collector_host: str = "0.0.0.0"  # noqa: S104
-    collector_port: int = 8000
+    # 8000 занят backend'ом — фронт ожидает его на этом порту
+    collector_port: int = 8010
     collector_max_body_bytes: int = 5 * 1024 * 1024
     collector_send_timeout_s: float = 5.0
     sensor_cache_ttl_s: int = 60
+
+    # backend api
+    backend_host: str = "0.0.0.0"  # noqa: S104
+    backend_port: int = 8000
+    backend_cors_origins: list[str] = ["http://localhost:5173"]
+    jwt_secret: str = "dev-secret-change-me"  # noqa: S105 — dev-дефолт
+    jwt_access_ttl_s: int = 900
+    jwt_refresh_ttl_s: int = 14 * 24 * 3600
+    api_token_ttl_s: int = 90 * 24 * 3600
+    default_tenant_id: str = "default"
+    # шире window_grace_s, иначе свежих окон в интервале не будет
+    telemetry_rate_window_s: int = 300
+
+    # mikrotik routeros rest api
+    mikrotik_host: str = ""
+    mikrotik_user: str = ""
+    mikrotik_password: str = ""
+    mikrotik_use_tls: bool = True
+    mikrotik_verify_ssl: bool = False
+    mikrotik_timeout_s: float = 10.0
+    # адрес, на который роутер шлёт IPFIX (машина с goflow2)
+    mikrotik_flow_target_host: str = ""
+    mikrotik_flow_target_port: int = 2055
 
     # aggregator
     window_grace_s: int = 120

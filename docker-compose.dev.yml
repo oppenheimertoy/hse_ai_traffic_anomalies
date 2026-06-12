@@ -53,6 +53,9 @@ services:
       - "9002:9000"
     environment:
       CLICKHOUSE_DB: tap
+      # без пароля образ ограничивает default localhost'ом контейнера
+      CLICKHOUSE_USER: tap
+      CLICKHOUSE_PASSWORD: tap
     volumes:
       - ./docker/init/clickhouse:/docker-entrypoint-initdb.d:ro
       - clickhouse-data:/var/lib/clickhouse

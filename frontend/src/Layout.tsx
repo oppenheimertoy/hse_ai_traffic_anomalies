@@ -3,8 +3,9 @@ import React, { useState } from "react"
 import MainPage from "./pages/main"
 import HistoryPage from "./pages/history"
 import AccountPage from "./pages/account"
+import ExperimentPage from "./pages/experiment"
 import { MdAccountCircle } from "react-icons/md"
-import { LuChartBar, LuHistory } from "react-icons/lu"
+import { LuChartBar, LuHistory, LuRadar } from "react-icons/lu"
 
 
 
@@ -29,6 +30,12 @@ export const Layout: React.FC = () => {
       icon: <LuHistory />,
       title: "History",
       component: <HistoryPage />
+    },
+    {
+      index: 2,
+      icon: <LuRadar />,
+      title: "Experiment",
+      component: <ExperimentPage />
     },
   ]
 

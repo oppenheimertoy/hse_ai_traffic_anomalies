@@ -6,5 +6,6 @@ ON CONFLICT DO NOTHING;
 INSERT INTO sensors (sensor_cn, tenant_id, kind, source_addr)
 VALUES
     ('dev-sensor-01', 'default', 'zeek', NULL),
-    ('dev-mikrotik-01', 'default', 'netflow', '172.30.0.1')
+    ('dev-mikrotik-01', 'default', 'netflow', '192.168.88.1')
 ON CONFLICT DO NOTHING;
+
